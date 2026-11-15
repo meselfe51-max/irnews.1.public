@@ -1,6 +1,11 @@
 name: Setup Telegram Webhook
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/setup-telegram-webhook.yml"
   workflow_dispatch:
 
 permissions:
@@ -46,7 +51,14 @@ jobs:
             await telegram("setWebhook", {
               url,
               secret_token: secret,
-              allowed_updates: ["message", "callback_query"],
+              allowed_updates: [
+        "message",
+        "edited_message",
+        "callback_query",
+        "business_connection",
+        "business_message",
+        "edited_business_message"
+      ],
               drop_pending_updates: false
             });
             console.log("Telegram accepted the webhook registration.");
@@ -57,6 +69,13 @@ jobs:
             }
             console.log("Webhook URL verified:", info.url);
             console.log("Pending updates:", info.pending_update_count ?? 0);
+            console.log("Allowed updates:", JSON.stringify(info.allowed_updates || []));
+            const requiredUpdates = ["business_connection", "business_message", "edited_business_message"];
+            const missingUpdates = requiredUpdates.filter(item => !(info.allowed_updates || []).includes(item));
+            if (missingUpdates.length) {
+              throw new Error("Webhook registration is missing required Telegram Business updates: " + missingUpdates.join(", "));
+            }
+            console.log("Telegram Business updates verified, including edited_business_message.");
             if (info.last_error_message) {
               console.log("Telegram's latest delivery error:", info.last_error_message);
             } else {
