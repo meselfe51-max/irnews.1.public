@@ -1,4 +1,4 @@
-name: Check sources
+name: Check news sources
 
 on:
   workflow_dispatch:
@@ -6,11 +6,19 @@ on:
     branches: [main]
     paths:
       - 'sources.json'
+      - 'src/ingest.mjs'
+      - 'src/source-category.mjs'
       - 'scripts/check-sources.mjs'
+      - 'scripts/test-source-categories.mjs'
+      - 'package.json'
       - '.github/workflows/check-sources.yml'
 
 permissions:
   contents: read
+
+concurrency:
+  group: check-news-sources
+  cancel-in-progress: true
 
 jobs:
   check:
@@ -21,10 +29,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Validate worker syntax and source configuration
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Validate source configuration and worker syntax
         run: |
-          node --check src/ingest.mjs
-          node --check scripts/check-sources.mjs
-          node --input-type=module -e "import fs from 'node:fs'; const sources=JSON.parse(fs.readFileSync('sources.json','utf8')); if (!Array.isArray(sources) || sources.length !== 6) throw new Error('Expected six configured sources'); console.log('Worker syntax and sources.json: OK')"
-      - name: Run source check
+          npm run check
+          node --input-type=module -e "import fs from 'node:fs'; const s=JSON.parse(fs.readFileSync('sources.json','utf8')); if (!Array.isArray(s) || !s.length) throw new Error('sources.json must be a non-empty array'); const ids=new Set(), urls=new Set(); for (const x of s) { if (!x.id || !x.name || !x.site || !x.rss_url) throw new Error('Each source needs id, name, site and rss_url'); if (ids.has(x.id) || urls.has(x.rss_url)) throw new Error('Duplicate source id or RSS URL: '+x.id); ids.add(x.id); urls.add(x.rss_url); for (const u of [x.site,x.rss_url]) if (!['http:','https:'].includes(new URL(u).protocol)) throw new Error('Invalid URL: '+u); } console.log('Validated '+s.length+' source definitions');"
+      - name: Run parser regression tests
+        run: npm test
+      - name: Check live source endpoints
         run: node scripts/check-sources.mjs
