@@ -3,6 +3,7 @@ name: Debug Source Categories
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     paths:
       - 'scripts/debug-source-categories.mjs'
       - 'src/source-category.mjs'
