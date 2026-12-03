@@ -3,6 +3,7 @@ name: db-check
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     paths:
       - 'src/db-check.mjs'
 
