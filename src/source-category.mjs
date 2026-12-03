@@ -146,7 +146,7 @@ export async function fetchPageCategory(url) {
       if (articleId) requestUrl.pathname = `/news/${articleId}/`;
     }
     const response = await fetch(requestUrl.href, {
-      signal: AbortSignal.timeout(12000),
+      signal: AbortSignal.timeout(5000),
       headers: { 'User-Agent': 'LifeNewsBot/1.0', Accept: 'text/html,application/xhtml+xml' },
     });
     if (!response.ok) return null;
