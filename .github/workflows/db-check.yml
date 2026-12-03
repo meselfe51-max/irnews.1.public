@@ -11,7 +11,9 @@ permissions:
   contents: read
 
 jobs:
+  # workflow_dispatch can target any branch; production secrets are main-only.
   check:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
