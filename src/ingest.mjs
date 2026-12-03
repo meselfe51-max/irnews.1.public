@@ -38,26 +38,39 @@ for (const source of SOURCES) {
   }
 }
 
-function getImage(item) {
-  const candidates = [
-    item.enclosure?.['@_url'],
-    item['media:content']?.['@_url'],
-    item['media:thumbnail']?.['@_url'],
-  ];
+function getImage(item, articleUrl) {
+  const mediaEntries = [
+    item.enclosure,
+    item['media:content'],
+    item['media:thumbnail'],
+  ].flat(Infinity);
 
-  for (const candidate of candidates) {
-    if (typeof candidate === 'string' && /^https?:\/\//i.test(candidate)) {
-      return candidate;
-    }
-  }
+  const candidates = mediaEntries.map((entry) => {
+    if (typeof entry === 'string') return entry;
+    if (!entry || typeof entry !== 'object') return null;
+    return entry['@_url'] || entry.url || null;
+  });
 
   const html = [
     getText(item.description),
     getText(item['content:encoded']),
   ].join(' ');
-
   const match = html.match(/<img[^>]+src=["']([^"']+)["']/i);
-  return match?.[1] || null;
+  if (match?.[1]) candidates.push(match[1]);
+
+  for (const candidate of candidates) {
+    if (typeof candidate !== 'string' || !candidate.trim()) continue;
+    try {
+      const url = new URL(candidate.trim(), articleUrl);
+      if (url.protocol === 'http:' || url.protocol === 'https:') {
+        return url.href;
+      }
+    } catch {
+      // Ignore malformed image references and keep checking other candidates.
+    }
+  }
+
+  return null;
 }
 
 function parseDate(value) {
@@ -109,7 +122,7 @@ async function saveArticle(source, item) {
     return false;
   }
 
-  const imageUrl = getImage(item);
+  const imageUrl = getImage(item, link);
 
   const publishedAt = parseDate(
     item.pubDate || item.published || item.updated
@@ -234,16 +247,20 @@ async function fetchSource(source) {
 
     let inserted = 0;
     let withSourceCategory = 0;
+    let itemFailures = 0;
 
     for (const item of items) {
-      const saved = await saveArticle(source, item);
-
-      if (saved?.inserted) {
+      try {
+        const saved = await saveArticle(source, item);
+        if (!saved?.inserted) continue;
         inserted++;
-
-        if (saved.hasSourceCategory) {
-          withSourceCategory++;
-        }
+        if (saved.hasSourceCategory) withSourceCategory++;
+      } catch (error) {
+        itemFailures++;
+        console.error(
+          `خطا در ذخیره یک خبر از ${source.name}: `,
+          error instanceof Error ? error.message : 'unknown error'
+        );
       }
     }
 
@@ -251,16 +268,17 @@ async function fetchSource(source) {
       UPDATE sources
       SET
         last_checked_at = NOW(),
-        last_status = 'ok',
-        fail_count = 0
+        last_status = ${itemFailures ? 'error' : 'ok'},
+        fail_count = CASE WHEN ${itemFailures > 0} THEN fail_count + 1 ELSE 0 END
       WHERE id = ${source.id}
     `;
 
     console.log(
-      `موفق: ${source.name} | ` +
+      `پایان دریافت: ${source.name} | ` +
       `خبرهای فید: ${items.length} | ` +
       `خبرهای جدید: ${inserted} | ` +
-      `دارای دسته منبع (RSS یا صفحه خبر): ${withSourceCategory}`
+      `دارای دسته منبع (RSS یا صفحه خبر): ${withSourceCategory} | ` +
+      `خطای ذخیره: ${itemFailures}`
     );
   } catch (error) {
     await sql`
