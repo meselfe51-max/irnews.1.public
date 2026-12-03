@@ -249,18 +249,26 @@ async function fetchSource(source) {
     let withSourceCategory = 0;
     let itemFailures = 0;
 
-    for (const item of items) {
-      try {
-        const saved = await saveArticle(source, item);
+    // Fetch missing page categories in small parallel batches. Database
+    // operations remain safe on the single pooled connection, while slow
+    // publisher pages no longer serialize every item in a feed.
+    const itemConcurrency = 5;
+    for (let offset = 0; offset < items.length; offset += itemConcurrency) {
+      const batch = items.slice(offset, offset + itemConcurrency);
+      const results = await Promise.allSettled(batch.map(item => saveArticle(source, item)));
+      for (const result of results) {
+        if (result.status === 'rejected') {
+          itemFailures++;
+          console.error(
+            `خطا در ذخیره یک خبر از ${source.name}: `,
+            result.reason instanceof Error ? result.reason.message : 'unknown error'
+          );
+          continue;
+        }
+        const saved = result.value;
         if (!saved?.inserted) continue;
         inserted++;
         if (saved.hasSourceCategory) withSourceCategory++;
-      } catch (error) {
-        itemFailures++;
-        console.error(
-          `خطا در ذخیره یک خبر از ${source.name}: `,
-          error instanceof Error ? error.message : 'unknown error'
-        );
       }
     }
 
