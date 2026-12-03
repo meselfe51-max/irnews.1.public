@@ -3,6 +3,7 @@ name: Debug Source Categories
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     paths:
       - 'scripts/debug-source-categories.mjs'
       - 'src/source-category.mjs'
@@ -14,7 +15,9 @@ permissions:
   contents: read
 
 jobs:
+  # workflow_dispatch can target any branch; production secrets are main-only.
   diagnose:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
 

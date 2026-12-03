@@ -1,18 +1,17 @@
 name: Setup Telegram Webhook
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - ".github/workflows/setup-telegram-webhook.yml"
+  # Webhook registration is an explicit production operation; never run it
+  # merely because a workflow file changed or a feature branch was pushed.
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  # workflow_dispatch can target any branch; production secrets are main-only.
   setup-webhook:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - name: Register and verify Telegram webhook

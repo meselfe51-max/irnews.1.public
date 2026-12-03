@@ -7,12 +7,22 @@ export function getText(value) {
   }
   return '';
 }
+function decodeHtmlEntities(value) {
+  const named = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+  return value.replace(/&(#x[\da-f]+|#\d+|amp|lt|gt|quot|apos|nbsp);/gi, (entity, code) => {
+    if (code[0] !== '#') return named[code.toLowerCase()] ?? entity;
+    const hex = code[1]?.toLowerCase() === 'x';
+    const point = Number.parseInt(code.slice(hex ? 2 : 1), hex ? 16 : 10);
+    if (!Number.isInteger(point) || point <= 0 || point > 0x10ffff || (point >= 0xd800 && point <= 0xdfff)) return entity;
+    return String.fromCodePoint(point);
+  });
+}
 export function cleanText(value) {
-  return getText(value).replace(/<script[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]*>/g, ' ')
-    .replace(/&nbsp;/gi, ' ').replace(/&gt;/gi, '>').replace(/&lt;/gi, '<')
-    .replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'")
-    .replace(/&amp;/gi, '&').replace(/\s+/g, ' ').trim();
+  return decodeHtmlEntities(
+    getText(value).replace(/<script[\s\S]*?<\/script>/gi, ' ')
+      .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+      .replace(/<[^>]*>/g, ' ')
+  ).replace(/\s+/g, ' ').trim();
 }
 export function cleanCategory(value) {
   const result = cleanText(value);
@@ -136,7 +146,7 @@ export async function fetchPageCategory(url) {
       if (articleId) requestUrl.pathname = `/news/${articleId}/`;
     }
     const response = await fetch(requestUrl.href, {
-      signal: AbortSignal.timeout(12000),
+      signal: AbortSignal.timeout(5000),
       headers: { 'User-Agent': 'LifeNewsBot/1.0', Accept: 'text/html,application/xhtml+xml' },
     });
     if (!response.ok) return null;

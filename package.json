@@ -3,9 +3,15 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "dependencies": {
     "postgres": "^3.4.5",
-    "fast-xml-parser": "^4.5.0"
+    "fast-xml-parser": "^5.12.1"
+  },
+  "scripts": {
+    "test": "node scripts/test-source-categories.mjs",
+    "check": "node --check src/ingest.mjs && node --check src/source-category.mjs && node --check scripts/check-sources.mjs"
   }
 }
